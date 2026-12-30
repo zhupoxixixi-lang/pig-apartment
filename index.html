@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>猪猪公寓</title>
+  <link rel="icon" type="image/webp" href="assets/ui/card_ZYF.webp">
+  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="stylesheet" href="css/controls.css?v=21">
+</head>
+<body>
+  <main id="app">
+    <div class="stage-shell">
+      <canvas id="gameCanvas" width="1920" height="1080" aria-label="猪猪公寓"></canvas>
+
+      <!-- Scene 1: 主菜单（选角色 + 招式速览 + 经典闯关 / 无尽爬塔） -->
+      <section id="sceneMenu" class="overlay menu-overlay active" aria-label="主菜单">
+        <div class="menu-top-bar">
+          <span class="badge-pill" id="loadBadge">加载中</span>
+          <div class="menu-top-icons">
+            <button type="button" id="btnResetSave" class="icon-btn" title="重置存档" aria-label="重置存档">↺</button>
+            <button type="button" id="btnOpenAbout" class="icon-btn" command="show-modal" commandfor="aboutDialog" title="招式与玩法" aria-label="招式与玩法">?</button>
+          </div>
+        </div>
+
+        <div class="menu-center">
+          <img id="menuTitleImg" class="menu-title-img" alt="猪猪公寓">
+          <div id="menuCharStrip" class="menu-char-strip" role="listbox" aria-label="选择角色"></div>
+          <div id="heroBrief" class="hero-brief" aria-live="polite">
+            <div class="hero-brief-head">
+              <div class="hero-brief-id">
+                <strong id="heroBriefName">猪一飞</strong>
+                <span id="heroBriefRole" class="hero-role-pill">全屏剑圣</span>
+                <span id="heroBriefStats" class="hero-stats-inline"></span>
+              </div>
+              <button type="button" id="btnHeroDetails" class="hero-detail-btn" aria-label="查看当前角色招式与玩法详情">招式与玩法 ▸</button>
+            </div>
+            <div id="heroBriefSkills" class="hero-skill-strip" role="group" aria-label="当前角色技能"></div>
+            <p id="heroBriefTip" class="hero-skill-tip"></p>
+          </div>
+          <div class="rewards">
+            <div id="mastery"></div>
+            <button type="button" id="skinToggle" aria-pressed="false"></button>
+          </div>
+          <div class="menu-actions">
+            <button type="button" id="btnStartGame" class="btn btn-primary btn-play" disabled>经典闯关 <small id="classicStars"></small></button>
+            <button type="button" id="btnTower" class="btn btn-play" disabled>无尽爬塔 <small id="bestFloor"></small></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 极简图形化战斗 HUD -->
+      <div id="hudLayer" class="hud-layer">
+        <div class="hud-top">
+          <div class="hud-player">
+            <div class="hud-avatar-wrap">
+              <img id="hudAvatar" class="hud-avatar" alt="角色">
+              <span id="hudCharLv" class="hud-lv-badge">Lv.1</span>
+            </div>
+            <div class="hud-bars">
+              <span id="levelPulse" role="status"></span>
+              <div class="hp-track">
+                <div id="hpFill" class="hp-fill" style="width:100%"></div>
+                <div id="hpText" class="hp-text">300</div>
+              </div>
+              <div class="xp-track"><i id="xpFill"></i><span id="xpText">EXP 0/30</span></div>
+              <div class="mp-orbs" title="能量">
+                <div class="mp-orb"><div id="mpOrb0" class="mp-orb-fill"></div></div>
+                <div class="mp-orb"><div id="mpOrb1" class="mp-orb-fill"></div></div>
+                <div class="mp-orb"><div id="mpOrb2" class="mp-orb-fill"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div id="stagePill" class="stage-pill">
+              <span id="stageBadge" class="stage-num">1/5</span>
+              <span id="killBadge" class="kill-num">💀 0/15</span>
+            </div>
+            <div id="towerTrack" hidden></div>
+            <div id="bossBarWrap" class="boss-bar-wrap">
+              <div class="boss-bar-label">
+                <span id="bossName">首领</span>
+                <span id="bossHpText">900</span>
+              </div>
+              <div class="boss-hp-track">
+                <div id="bossHpFill" class="boss-hp-fill" style="width:100%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <button type="button" id="btnMute" class="icon-btn" title="静音 (M)" aria-label="静音">🔊</button>
+            <button type="button" id="btnPause" class="icon-btn" title="暂停 (P)" aria-label="暂停">⏸</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="touch-dpad" aria-label="方向与跳跃">
+            <button type="button" id="btnMoveLeft" class="dpad-btn dpad-btn-move" aria-label="向左移动">◀</button>
+            <button type="button" id="btnMoveRight" class="dpad-btn dpad-btn-move" aria-label="向右移动">▶</button>
+            <button type="button" id="btnJump" class="dpad-btn dpad-btn-jump" title="跳跃 / 二段跳 (W / Space)" aria-label="跳跃或二段跳">▲</button>
+            <button type="button" id="btnDrop" class="dpad-btn dpad-btn-drop" title="下穿单向平台 (S+跳)" aria-label="下穿单向平台">▼</button>
+          </div>
+
+          <div class="skill-dock" aria-label="技能">
+            <button type="button" id="btnSkillJ" class="skill-btn" aria-label="普攻 J">
+              <img alt="J"><span class="k-tag">J</span><div class="cd-mask"></div>
+            </button>
+            <button type="button" id="btnSkillU" class="skill-btn" aria-label="技能 1 U">
+              <img alt="U"><span class="k-tag">U</span><div class="cd-mask"></div>
+            </button>
+            <button type="button" id="btnSkillI" class="skill-btn" aria-label="技能 2 I">
+              <img alt="I"><span class="k-tag">I</span><div class="cd-mask"></div>
+            </button>
+            <button type="button" id="btnSkillO" class="skill-btn" aria-label="必杀大招 O">
+              <img alt="O"><span class="k-tag">O</span><div class="cd-mask"></div>
+            </button>
+            <button type="button" id="btnSkillL" class="skill-btn hidden" aria-label="无双终结技 L">
+              <img alt="L"><span class="k-tag">L</span><div class="cd-mask"></div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 阵亡横幅（每次挂了都从第1关重来） -->
+      <div id="gameOverBanner" class="banner-overlay">
+        <div class="banner-card banner-danger">
+          <h2 id="gameOverTitle">阵亡</h2>
+          <p id="gameOverDesc">第 1 关</p>
+          <div class="banner-actions">
+            <button type="button" id="btnRetryRun" class="btn btn-primary">↻ 重来</button>
+            <button type="button" id="btnDeadMenu" class="btn btn-ghost">结束并回主页</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 过关横幅 -->
+      <div id="stageClearBanner" class="banner-overlay">
+        <div class="banner-card">
+          <h2 id="clearTitle">过关</h2>
+          <div id="stageStars"></div>
+          <p id="clearDesc"></p>
+          <div class="banner-actions">
+            <button type="button" id="btnNextStage" class="btn btn-primary">下一关 ▶</button>
+            <button type="button" id="btnClearMenu" class="btn btn-ghost">结束并回主页</button>
+          </div>
+        </div>
+      </div>
+
+      <section id="draft" role="dialog" aria-modal="true" aria-labelledby="draftTitle" hidden>
+        <div class="draft-panel">
+          <div id="draftProgress"></div>
+          <h2 id="draftTitle">挑一项强化</h2>
+          <div id="draftCards"></div>
+          <p id="draftNext"></p>
+          <div id="draftBuild"></div>
+          <div class="draft-actions">
+            <button type="button" class="btn btn-gold" id="reroll"></button>
+            <button type="button" class="btn btn-ghost" id="leaveTower">结束本局</button>
+          </div>
+        </div>
+      </section>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <!-- 暂停弹窗 -->
+  <dialog id="pauseDialog" closedby="closerequest" aria-labelledby="pauseTitle">
+    <div class="dlg-head">
+      <h1 id="pauseTitle">暂停</h1>
+      <form method="dialog"><button class="icon-btn" autofocus aria-label="继续">▶</button></form>
+    </div>
+    <div class="dlg-body">
+      <p id="buildInfo"></p>
+      <div class="pause-grid">
+        <button type="button" id="btnPauseResume" class="btn btn-primary">▶ 继续</button>
+        <button type="button" id="btnPauseRestart" class="btn btn-gold">↻ 从头重开</button>
+        <button type="button" id="btnPauseMenu" class="btn btn-ghost">放弃本局</button>
+      </div>
+      <div class="toggle-pills">
+        <label class="toggle-pill"><input type="checkbox" id="toggleBgm"><span>🔇 关音乐</span></label>
+        <button type="button" id="btnPauseGuide" class="toggle-pill toggle-pill-btn">📖 招式与按键</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 角色招式、按键与玩法指引弹窗 -->
+  <dialog id="aboutDialog" closedby="any" aria-labelledby="aboutTitle">
+    <div class="dlg-head">
+      <h1 id="aboutTitle">招式与玩法指引</h1>
+      <form method="dialog"><button class="icon-btn" autofocus aria-label="关闭">✕</button></form>
+    </div>
+    <div class="guide-tabs" role="tablist" aria-label="指引分类">
+      <button type="button" class="guide-tab active" role="tab" id="tabGuideHero" aria-selected="true" aria-controls="guidePanelHero" data-guide-tab="hero">当前角色</button>
+      <button type="button" class="guide-tab" role="tab" id="tabGuideControls" aria-selected="false" aria-controls="guidePanelControls" data-guide-tab="controls">按键与触控</button>
+      <button type="button" class="guide-tab" role="tab" id="tabGuideRules" aria-selected="false" aria-controls="guidePanelRules" data-guide-tab="rules">玩法规则</button>
+    </div>
+    <div class="dlg-body">
+      <section id="guidePanelHero" class="guide-panel" role="tabpanel" aria-labelledby="tabGuideHero"></section>
+      <section id="guidePanelControls" class="guide-panel" role="tabpanel" aria-labelledby="tabGuideControls" hidden>
+        <div class="keycap-grid">
+          <div class="keycap-row"><span class="keycap-keys"><kbd>A</kbd><kbd>D</kbd><kbd>←</kbd><kbd>→</kbd></span><span class="keycap-desc">左右移动（移动端按 ◀ ▶，可滑动换向）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>W</kbd><kbd>K</kbd><kbd>↑</kbd><kbd>Space</kbd></span><span class="keycap-desc">跳跃 / 二段跳（移动端按十字上键 ▲）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>S</kbd>/<kbd>↓</kbd>+<kbd>跳</kbd></span><span class="keycap-desc">下穿单向平台（移动端按十字下键 ▼）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>J</kbd></span><span class="keycap-desc">普攻（右下大圆键，长按连击，零消耗）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>U</kbd><kbd>I</kbd></span><span class="keycap-desc">主动技能（普攻左侧和左上方，猪小布 I 零耗冲刺）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>O</kbd></span><span class="keycap-desc">必杀大招（普攻正上方，满 3 能释放）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>L</kbd></span><span class="keycap-desc">猪小布吕布形态专属终结技（技能外圈）</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span class="keycap-desc">无尽爬塔快速选强化</span></div>
+          <div class="keycap-row"><span class="keycap-keys"><kbd>P</kbd><kbd>M</kbd></span><span class="keycap-desc">暂停或继续 / 全局静音</span></div>
+        </div>
+        <div class="guide-note">
+          <strong>实战提示</strong>
+          <ul>
+            <li>移动或普攻收招前按 <kbd>O</kbd> 可预输入大招，满 3 格能量且冷却结束后立即衔接。金边闪烁表示就绪，浅金外框表示已预输入。</li>
+            <li>手机请横屏。左手按 <code>◀</code> 或 <code>▶</code> 移动，滑到另一边换向，滑到 <code>▲</code> 跑跳。再按一次 <code>▲</code> 二段跳，按 <code>▼</code> 下穿平台。</li>
+            <li>右手长按大圆键 <code>J</code> 连击。沿圆弧依次是技能 <code>U</code>、<code>I</code> 和大招 <code>O</code>。猪小布变身后可按外圈 <code>L</code> 释放终结技。</li>
+          </ul>
+        </div>
+      </section>
+      <section id="guidePanelRules" class="guide-panel" role="tabpanel" aria-labelledby="tabGuideRules" hidden>
+        <div class="guide-rule-card">
+          <h3>经典闯关（5 关连打）</h3>
+          <p>每关分为 2 个小怪区与 1 个首领区，清区后沿箭头向右推进。三星仅按通关时间判定。<strong>任意一关三星</strong>解锁主页新装，<strong>同一角色一命连过 5 关</strong>永久解锁大招觉醒。</p>
+        </div>
+        <div class="guide-rule-card">
+          <h3>无尽爬塔（每 5 层一轮）</h3>
+          <p>每轮第 3 层遇精英，第 5 层遇首领。每清一层从 3 项强化中任选 1 项（支持键盘 1 / 2 / 3），初始可刷新 2 次，击败首领再加 1 次。</p>
+        </div>
+        <div class="guide-rule-card">
+          <h3>局内成长与掉落</h3>
+          <p>每局从 Lv.1 起步，重开会重置本局等级和强化，但永久保留觉醒、最佳星数与爬塔纪录。仅靠击杀升级，升级瞬间<strong>回满血和能量、清空冷却并获 1 秒保护</strong>。绿色十字回血，大力丸回能。</p>
+        </div>
+        <div class="guide-rule-card" id="savePanel">
+          <h3>本地存档</h3>
+          <p>更换浏览器或移动游戏前可备份八名角色的永久进度。导入时保留较好纪录，不叠加通关次数。</p>
+          <div class="draft-actions">
+            <button type="button" id="exportSave" class="btn btn-gold btn-sm">导出进度</button>
+            <button type="button" id="importSave" class="btn btn-ghost btn-sm">合并进度</button>
+            <input id="saveFile" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p id="saveStatus" role="status"></p>
+        </div>
+      </section>
+    </div>
+    <div class="dlg-foot">
+      <form method="dialog"><button class="btn btn-primary btn-sm">知道了</button></form>
+    </div>
+  </dialog>
+
+  <!-- 触屏竖屏横置提示（CSS 媒体查询控制显隐，JS 检测可见性并调用 showModal()/close() 处理 top layer 与暂停） -->
+  <dialog id="rotateHint" class="rotate-hint" aria-labelledby="rotateHintTitle" aria-describedby="rotateHintDesc">
+    <div class="rotate-hint-card">
+      <div class="rotate-hint-visual" aria-hidden="true">
+        <span class="rotate-phone">
+          <span class="rotate-phone-screen"></span>
+        </span>
+        <span class="rotate-arc">↻</span>
+      </div>
+      <h2 id="rotateHintTitle" class="rotate-hint-title">请横屏游玩猪猪公寓</h2>
+      <p id="rotateHintDesc" class="rotate-hint-desc">请将手机横过来。转屏时战斗会暂停。</p>
+    </div>
+  </dialog>
+
+  <script src="assets/skins/manifest.js"></script>
+  <script src="js/assets_manifest.js"></script>
+  <script src="js/outlines.js?v=18"></script>
+  <script src="js/rig_anims.js"></script>
+  <script src="js/game_data.js?v=21"></script>
+  <script src="js/audio.js?v=20"></script>
+  <script src="js/vfx.js?v=19"></script>
+  <script src="js/mob_attacks.js?v=18"></script>
+  <script src="js/mob_art.js?v=18"></script>
+  <script src="js/boss_art.js?v=18"></script>
+  <script src="js/renderer.js?v=21"></script>
+  <script src="js/challenge.js?v=18"></script>
+  <script src="js/tower.js?v=20"></script>
+  <script src="js/engine.js?v=21"></script>
+  <script src="js/guide.js?v=20"></script>
+</body>
+</html>

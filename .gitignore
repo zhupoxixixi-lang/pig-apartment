@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+apk/
+evidence/
+work_unity/
+验收记录*.md
+.env*
+*.apk
+*.zip
+*.log
+Thumbs.db
+.DS_Store
