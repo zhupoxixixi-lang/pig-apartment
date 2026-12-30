@@ -221,7 +221,7 @@ class PigGameEngine {
       this.recoveredSave ? "旧存档无法读取，已备份" :
       this.renderer.failedCount ? (location.protocol === "file:" ?
         "部分图片缺失，请确认已完整解压" : "部分图片加载失败，请刷新重试") : "";
-    if (badge) badge.textContent = note;
+    if (badge && !this.loading) badge.textContent = note;
     if (note && !this.storageWarned) {
       this.storageWarned = true;
       this.showToast(note);
@@ -285,7 +285,7 @@ class PigGameEngine {
           intervals.length=0;
         }
       }
-      if(this.paused || this.hiddenPaused || this.scene!=="Game" || this.world.finalFrame){
+      if(this.paused || this.hiddenPaused || this.portraitBlocked || this.scene!=="Game" || this.world.finalFrame){
         accumulated=hudElapsed=measured=samples=0;
         return;
       }
@@ -365,12 +365,19 @@ class PigGameEngine {
     const sync = () => {
       if (portrait.matches) {
         if (this._canPlay()) this._togglePause();
+        this.portraitBlocked = true;
         this._releaseInputs();
         // 在原生暂停和帮助弹窗之上显示提示。转回横屏后仍由玩家确认继续。
         if (!hint.open) hint.showModal();
-      } else if (hint.open) hint.close();
+      } else {
+        this.portraitBlocked = false;
+        if (hint.open) hint.close();
+      }
     };
     hint.addEventListener("cancel", e => e.preventDefault());
+    hint.addEventListener("close", () => {
+      if (portrait.matches) sync();
+    });
     portrait.addEventListener("change", sync);
     sync();
   }
@@ -3055,7 +3062,7 @@ class PigGameEngine {
 
   // ===== DOM 与按键绑定 =====
   _canPlay() {
-    return this.scene === "Game" && this.run?.alive && !this.paused && !this.hiddenPaused &&
+    return this.scene === "Game" && this.run?.alive && !this.paused && !this.hiddenPaused && !this.portraitBlocked &&
       !this.world.stageCleared && !this.world.playerDead && this.world.player?.hp > 0;
   }
 
@@ -3272,7 +3279,7 @@ class PigGameEngine {
 
   _bindInputs() {
     window.addEventListener("keydown", (e) => {
-      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || this.hiddenPaused || document.getElementById("rotateHint").open) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || this.hiddenPaused || this.portraitBlocked) return;
       const result = this.scene==="Game" && (this.world.stageCleared || this.world.playerDead);
       if (result && e.code==="Space" && (e.repeat || Date.now()<this.ignoreJumpUntil)) {
         e.preventDefault();

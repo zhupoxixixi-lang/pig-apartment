@@ -39,6 +39,8 @@ test("Only the latest selection can unlock the battle buttons and update loading
   game.selectedCharId="ZXB";
   const last=game._prepareSelection();
   jobs.get("ZXB").progress(1,4);
+  game._storageNotice();
+  assert.equal(get("loadBadge").textContent,"25%");
   jobs.get("ZYF").progress(2,2);
   jobs.get("ZYF").resolve(1);
   await first;

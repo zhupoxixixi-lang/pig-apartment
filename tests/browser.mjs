@@ -280,6 +280,11 @@ try {
   await touch("touchEnd");
   await key("p");
   await key("Escape");
+  await key("Escape");
+  await page.waitForFunction(()=>document.querySelector("#rotateHint:modal"));
+  // Simulate a host forcing a native close even if cancel was prevented.
+  await page.evaluate(()=>document.getElementById("rotateHint").close());
+  await page.waitForFunction(()=>document.querySelector("#rotateHint:modal"));
   const frozen=await page.evaluate(()=>pigGame.world.time);
   for(const [width,height] of [[320,568],[390,844],[768,1024]]){
     await page.setViewportSize({width,height});
@@ -316,6 +321,10 @@ try {
   assert.equal(await page.evaluate(()=>pigGame._getMoveDir()),-1);
   await page.mouse.up();
   await idle();
+  const muted=await page.evaluate(()=>pigGame.audio.muted);
+  await click("btnMute");
+  assert.equal(await page.evaluate(()=>pigGame.audio.muted),!muted);
+  await click("btnMute");
   await click("btnPause");
   await visible("pauseDialog");
   await click("btnPauseResume");
