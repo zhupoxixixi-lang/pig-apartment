@@ -383,7 +383,7 @@
     height: 82%;
   }
 
-  .hud-bottom .skill-dock .skill-btn.low-energy:not(.pressed) {
+  .hud-bottom .skill-dock .skill-btn.low-energy:not(.pressed):not(:active) {
     border-color: rgba(182, 174, 208, 0.44);
   }
 
@@ -460,6 +460,11 @@
     right: calc(var(--skill-btn) * 0.14);
     bottom: calc(var(--skill-btn) * 1.66);
     border-color: rgba(255, 201, 74, 0.86);
+  }
+
+  .hud-bottom .skill-dock #btnSkillO:active,
+  .hud-bottom .skill-dock #btnSkillO.pressed {
+    border-color: #fff7d6;
   }
 
   .hud-bottom .skill-dock #btnSkillO.ult-ready {
